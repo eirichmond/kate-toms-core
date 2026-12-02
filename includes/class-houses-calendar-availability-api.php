@@ -2156,6 +2156,8 @@ class House_Calendar_Manager {
 		$api_url .= '&natureofstay=' . urlencode( $post_data['nature-of-stay'] );
 		$api_url .= '&source=' . urlencode( 'Book Now' );
 		$api_url .= '&propertyids=' . $property_id;
+		// Lets kate-and-toms-get-in-touch add the Google Ads click ID for staff (#517).
+		$message  = apply_filters( 'kateandtoms_enquiry_comments', $message, 'book-now' );
 		$api_url .= '&comments=' . urlencode( $message );
 		$api_url .= '&createdate=' . date( 'Y-m-d', strtotime( 'now' ) );
 
@@ -2197,6 +2199,10 @@ class House_Calendar_Manager {
 
 		// Log successful submission
 		error_log( 'Booking successfully submitted to iPro API. Response ID: ' . $mail['Id'] );
+
+		// Record it in the Enquiries screen with any Google Ads click ID (#517).
+		// Handled by kate-and-toms-get-in-touch; a no-op if nothing is listening.
+		do_action( 'kateandtoms_enquiry_submitted', $post_data, (string) $mail['Id'], 'book-now' );
 	}
 
 	/**
