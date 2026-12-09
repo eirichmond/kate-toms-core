@@ -31,6 +31,13 @@ if ( ! class_exists( 'Kate_Toms_Core_Cache_Admin' ) ) {
 		public const ACTION = 'kt_refresh_cache';
 
 		/**
+		 * The admin-post.php action for the Cloudflare purge (#505).
+		 *
+		 * @var string
+		 */
+		public const PURGE_ACTION = 'kt_purge_cloudflare';
+
+		/**
 		 * Capability required to see the screen and queue refreshes.
 		 *
 		 * @var string
@@ -94,6 +101,24 @@ if ( ! class_exists( 'Kate_Toms_Core_Cache_Admin' ) ) {
 		}
 
 		/**
+		 * Handle a Purge Cloudflare cache click: check, purge, redirect back.
+		 *
+		 * @return void
+		 */
+		public static function handle_cloudflare_purge() {
+			if ( ! current_user_can( self::CAPABILITY ) ) {
+				wp_die( esc_html__( 'You do not have permission to purge the Cloudflare cache.', 'kate-toms-core' ), 403 );
+			}
+
+			check_admin_referer( self::PURGE_ACTION );
+
+			$result = Kate_Toms_Cloudflare::purge_everything();
+
+			wp_safe_redirect( self::page_url( array( 'kt_cf_result' => true === $result ? 'purged' : 'error' ) ) );
+			exit;
+		}
+
+		/**
 		 * Render the screen.
 		 *
 		 * @return void
@@ -109,6 +134,7 @@ if ( ! class_exists( 'Kate_Toms_Core_Cache_Admin' ) ) {
 				<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
 
 				<?php self::render_notice( $caches ); ?>
+				<?php self::render_cloudflare_notice(); ?>
 
 				<p>
 					<?php esc_html_e( 'Refreshing runs in the background, so you can leave this page. Each cache can only be queued once at a time; reload the page to see progress.', 'kate-toms-core' ); ?>
@@ -170,8 +196,90 @@ if ( ! class_exists( 'Kate_Toms_Core_Cache_Admin' ) ) {
 						<?php endforeach; ?>
 					</tbody>
 				</table>
+
+				<?php self::render_cloudflare_section(); ?>
 			</div>
 			<?php
+		}
+
+		/**
+		 * The Cloudflare purge section (#505).
+		 *
+		 * @return void
+		 */
+		private static function render_cloudflare_section() {
+			$configured = Kate_Toms_Cloudflare::is_configured();
+			$last       = Kate_Toms_Cloudflare::last_purge();
+			?>
+			<h2><?php esc_html_e( 'Cloudflare', 'kate-toms-core' ); ?></h2>
+			<p>
+				<?php esc_html_e( 'Clears every page Cloudflare has cached for the site, so visitors get the latest version straight away. Pages are slightly slower for a few minutes while Cloudflare fills its cache again. Refresh any house caches above first if you want the new data to show.', 'kate-toms-core' ); ?>
+			</p>
+
+			<?php if ( ! $configured ) : ?>
+				<p class="description">
+					<?php
+					printf(
+						/* translators: 1: constant name, 2: constant name, 3: file name. */
+						esc_html__( 'Not set up: add %1$s and %2$s to %3$s to turn this on.', 'kate-toms-core' ),
+						'<code>KT_CLOUDFLARE_API_TOKEN</code>',
+						'<code>KT_CLOUDFLARE_ZONE_ID</code>',
+						'<code>wp-config.php</code>'
+					);
+					?>
+				</p>
+			<?php endif; ?>
+
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="<?php echo esc_attr( self::PURGE_ACTION ); ?>" />
+				<?php wp_nonce_field( self::PURGE_ACTION ); ?>
+				<?php
+				submit_button(
+					__( 'Purge Cloudflare cache', 'kate-toms-core' ),
+					'secondary',
+					'submit',
+					false,
+					$configured
+						? array( 'onclick' => 'return confirm(' . wp_json_encode( __( 'Purge the whole Cloudflare cache for the site?', 'kate-toms-core' ) ) . ');' )
+						: array( 'disabled' => 'disabled' )
+				);
+				?>
+			</form>
+
+			<?php if ( $last ) : ?>
+				<p class="description">
+					<?php
+					$when = self::format_time( (int) $last['time'] );
+					if ( ! empty( $last['ok'] ) ) {
+						/* translators: 1: date and time, 2: user name. */
+						echo esc_html( sprintf( __( 'Last purged %1$s by %2$s.', 'kate-toms-core' ), $when, $last['user'] ? $last['user'] : __( 'unknown', 'kate-toms-core' ) ) );
+					} else {
+						/* translators: 1: date and time, 2: error message. */
+						echo esc_html( sprintf( __( 'Last attempt failed %1$s: %2$s', 'kate-toms-core' ), $when, $last['message'] ) );
+					}
+					?>
+				</p>
+			<?php endif; ?>
+			<?php
+		}
+
+		/**
+		 * Notice after a Purge Cloudflare cache click.
+		 *
+		 * @return void
+		 */
+		private static function render_cloudflare_notice() {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only; the action itself was nonce-checked.
+			$result = isset( $_GET['kt_cf_result'] ) ? sanitize_key( wp_unslash( $_GET['kt_cf_result'] ) ) : '';
+
+			if ( 'purged' === $result ) {
+				printf( '<div class="notice notice-success is-dismissible"><p>%s</p></div>', esc_html__( 'Cloudflare cache purged. Visitors will get fresh pages from now on.', 'kate-toms-core' ) );
+			} elseif ( 'error' === $result ) {
+				$last    = Kate_Toms_Cloudflare::last_purge();
+				$message = ( $last && ! empty( $last['message'] ) ) ? $last['message'] : __( 'Unknown error.', 'kate-toms-core' );
+				/* translators: %s: error message from Cloudflare. */
+				printf( '<div class="notice notice-error is-dismissible"><p>%s</p></div>', esc_html( sprintf( __( 'Could not purge the Cloudflare cache: %s', 'kate-toms-core' ), $message ) ) );
+			}
 		}
 
 		/**
