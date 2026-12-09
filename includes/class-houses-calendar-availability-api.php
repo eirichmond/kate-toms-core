@@ -2194,6 +2194,11 @@ class House_Calendar_Manager {
 			$error_message = $message . $error_message;
 			wp_mail( 'report@kateandtoms.com', 'Book Now Error via Kate & Toms', $error_message );
 			wp_mail( 'elliott@squareonemd.co.uk', 'Book Now Error via Kate & Toms', $error_message );
+
+			// Still record it (with no iPro ID), as Get in touch and Enquire do, so an
+			// ad-attributed enquiry isn't lost while staff re-enter it by hand (#517).
+			do_action( 'kateandtoms_enquiry_submitted', $post_data, '', 'book-now' );
+
 			throw new Exception( 'iPro API error: ' . $response );
 		}
 
