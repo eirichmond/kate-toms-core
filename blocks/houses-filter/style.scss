@@ -358,6 +358,12 @@
 		grid-template-columns: 1fr;
 		gap: 1.5rem;
 	}
+
+	// #520: the advert tiles only pad a short row out to four. Once the grid
+	// is a single column they just add scrolling, so hide them on mobile.
+	.houses-grid .house-card.advert-placeholder {
+		display: none;
+	}
 }
 
 .houses-loading-overlay {
