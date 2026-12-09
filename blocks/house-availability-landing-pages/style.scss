@@ -138,3 +138,12 @@
 		}
 	}
 }
+
+// #520: the advert tiles only pad a short row out to four. Once the grid is a
+// single column they just add scrolling, so hide them there. Matches the
+// one-column breakpoint in this block's render.php.
+@media (max-width: 600px) {
+	.wp-block-kate-toms-core-house-availability-landing-pages .house-card.advert-placeholder {
+		display: none;
+	}
+}
