@@ -194,6 +194,11 @@ class Kate_Toms_Core {
 		require_once plugin_dir_path( __DIR__ ) . 'admin/class-kate-toms-core-cache-admin.php';
 
 		/**
+		 * Cloudflare cache purge, used by the House Caches screen (#505).
+		 */
+		require_once plugin_dir_path( __DIR__ ) . 'includes/class-kate-toms-cloudflare.php';
+
+		/**
 		 * The class responsible for defining all actions that occur in the public-facing
 		 * side of the site.
 		 */
@@ -376,6 +381,7 @@ class Kate_Toms_Core {
 		$this->loader->add_action( 'admin_menu', $plugin_admin, 'add_house_settings_menu' );
 		$this->loader->add_action( 'admin_init', $plugin_admin, 'register_house_settings' );
 		$this->loader->add_action( 'admin_post_' . Kate_Toms_Core_Cache_Admin::ACTION, 'Kate_Toms_Core_Cache_Admin', 'handle_refresh' );
+		$this->loader->add_action( 'admin_post_' . Kate_Toms_Core_Cache_Admin::PURGE_ACTION, 'Kate_Toms_Core_Cache_Admin', 'handle_cloudflare_purge' );
 		$this->loader->add_action( 'add_meta_boxes', $plugin_admin, 'add_houses_meta_box' );
 		$this->loader->add_action( 'save_post_houses', $plugin_admin, 'save_houses_meta_box' );
 		$this->loader->add_filter( 'render_block', $plugin_admin, 'add_signature_collection_badge', 10, 2 );
