@@ -29,3 +29,12 @@
 		width: 100%;
 	}
 }
+
+// #520: auto-fill adverts only pad the last row out to four, so hide them once
+// the grid is a single column. Manual advert slots placed by an editor stay.
+// Placed after the .special-offer-card rule above so it wins at equal specificity.
+@media (max-width: 600px) {
+	.wp-block-kate-toms-core-special-offers-grid:not(.kate-toms-special-offers-grid-editor) .special-offer-card--autofill {
+		display: none;
+	}
+}
